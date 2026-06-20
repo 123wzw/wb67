@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virtual VTuber - 实时互动虚拟主播系统</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <header class="app-header">
+        <div class="logo">
+            <div class="logo-icon">V</div>
+            <div class="logo-text">
+                <h1>Virtual VTuber</h1>
+                <span>实时AI变声 · 面部捕捉 · 3D虚拟形象</span>
+            </div>
+        </div>
+
+        <div class="header-actions">
+            <button id="btnScript" class="btn btn-secondary">
+                📜 台词脚本
+            </button>
+            <button id="btnSettings" class="btn btn-secondary">
+                ⚙️ 设置
+            </button>
+            <button id="btnStart" class="btn btn-primary btn-large">
+                ▶ 开始直播
+            </button>
+            <button id="btnStop" class="btn btn-danger btn-large" disabled>
+                ■ 停止
+            </button>
+        </div>
+    </header>
+
+    <main class="app-main">
+
+        <div class="main-left">
+
+            <div class="panel panel-3d">
+                <div class="panel-header">
+                    <h2>🎤 3D虚拟形象</h2>
+                    <div class="panel-tags">
+                        <span class="tag tag-cyan">Three.js</span>
+                        <span class="tag tag-purple">BlendShape 驱动</span>
+                    </div>
+                </div>
+                <div id="canvas3d" class="canvas-3d"></div>
+            </div>
+
+            <div class="panel panel-video">
+                <div class="panel-header">
+                    <h2>📷 摄像头预览</h2>
+                    <span id="statusVideo" class="status status-inactive">未启动</span>
+                </div>
+                <div class="video-wrapper">
+                    <video id="videoPreview" class="video-preview" muted autoplay playsinline></video>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="main-right">
+
+            <div class="panel panel-stats">
+                <div class="panel-header">
+                    <h2>📊 系统状态</h2>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-label">连接状态</div>
+                        <span id="statusConnection" class="status status-inactive">未连接</span>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">AI节点</div>
+                        <span id="statusAI" class="status status-inactive">未连接</span>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">麦克风</div>
+                        <span id="statusAudio" class="status status-inactive">未启动</span>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">会话ID</div>
+                        <div id="sessionId" class="stat-value-mono">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel panel-audio">
+                <div class="panel-header">
+                    <h2>🎵 音频流</h2>
+                </div>
+                <div class="audio-section">
+                    <div class="audio-row">
+                        <span class="audio-label">输入音量</span>
+                        <div class="level-bar-container">
+                            <div id="audioLevelInput" class="level-bar level-bar-blue"></div>
+                        </div>
+                    </div>
+                    <div class="audio-row">
+                        <span class="audio-label">输出音量</span>
+                        <div class="level-bar-container">
+                            <div id="audioLevelOutput" class="level-bar level-bar-green"></div>
+                        </div>
+                    </div>
+                    <div class="audio-row">
+                        <span class="audio-label">口型能量</span>
+                        <div class="level-bar-container">
+                            <div id="mouthEnergy" class="level-bar level-bar-pink"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel panel-metrics">
+                <div class="panel-header">
+                    <h2>📈 性能指标</h2>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-item">
+                        <div class="metric-value" id="audioChunksSent">0</div>
+                        <div class="metric-label">音频包发送</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-value" id="audioChunksReceived">0</div>
+                        <div class="metric-label">音频包接收</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-value" id="latency">-</div>
+                        <div class="metric-label">AI处理延迟</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-value" id="uptime">00:00</div>
+                        <div class="metric-label">运行时长</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel panel-logs">
+                <div class="panel-header">
+                    <h2>📝 运行日志</h2>
+                </div>
+                <div id="logsContainer" class="logs-container"></div>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<div id="settingsPanel" class="modal-overlay">
+    <div class="modal-panel">
+        <div class="modal-header">
+            <h2>⚙️ 系统设置</h2>
+            <button id="btnCloseSettings" class="btn-close">✕</button>
+        </div>
+        <div class="modal-body">
+
+            <div class="setting-group">
+                <h3>🎵 变声参数 <span class="badge badge-live">● 实时生效</span></h3>
+
+                <div class="setting-item">
+                    <label>音调偏移</label>
+                    <div class="setting-control">
+                        <input type="range" id="pitchSlider" min="-12" max="12" step="0.5" value="4">
+                        <span id="pitchValue" class="setting-value">4 semitones</span>
+                    </div>
+                    <div class="setting-desc">正值升高音调（更像女声），负值降低（更像男声）</div>
+                </div>
+
+                <div class="setting-item">
+                    <label>共振峰偏移</label>
+                    <div class="setting-control">
+                        <input type="range" id="formantSlider" min="0.5" max="2.0" step="0.05" value="1.2">
+                        <span id="formantValue" class="setting-value">1.2x</span>
+                    </div>
+                    <div class="setting-desc">调整声音的共振峰频率，影响音色明亮度</div>
+                </div>
+
+                <div class="setting-item">
+                    <label>回声强度</label>
+                    <div class="setting-control">
+                        <input type="range" id="echoSlider" min="0" max="1" step="0.05" value="0.3">
+                        <span id="echoValue" class="setting-value">30%</span>
+                    </div>
+                    <div class="setting-desc">添加回声效果，模拟大厅/舞台空间感</div>
+                </div>
+
+                <div class="setting-item">
+                    <label>合唱强度</label>
+                    <div class="setting-control">
+                        <input type="range" id="chorusSlider" min="0" max="1" step="0.05" value="0">
+                        <span id="chorusValue" class="setting-value">0%</span>
+                    </div>
+                    <div class="setting-desc">多声部叠加，产生浑厚/妖媚的合唱效果</div>
+                </div>
+
+                <div class="setting-item setting-checkbox">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="robotCheckbox">
+                        <span>启用机器人声模式</span>
+                    </label>
+                    <div class="setting-desc">去除人声自然相位，产生电子合成声效果</div>
+                </div>
+
+                <div class="preset-row">
+                    <label>快速预设</label>
+                    <div class="preset-buttons">
+                        <button class="preset-btn" data-preset="girl">👧 少女</button>
+                        <button class="preset-btn" data-preset="boy">👦 少年</button>
+                        <button class="preset-btn" data-preset="robot">🤖 机器人</button>
+                        <button class="preset-btn" data-preset="demon">👹 恶魔</button>
+                        <button class="preset-btn" data-preset="singer">🎤 歌姬</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <h3>🔊 音量控制</h3>
+
+                <div class="setting-item">
+                    <label>麦克风增益</label>
+                    <div class="setting-control">
+                        <input type="range" id="micGainSlider" min="0" max="2" step="0.05" value="1">
+                        <span id="micGainValue" class="setting-value">100%</span>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <label>输出音量</label>
+                    <div class="setting-control">
+                        <input type="range" id="outputGainSlider" min="0" max="2" step="0.05" value="1">
+                        <span id="outputGainValue" class="setting-value">100%</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <div class="modal-footer">
+            <button id="btnCloseSettings2" class="btn btn-secondary btn-large">关闭</button>
+        </div>
+    </div>
+</div>
+
+<div id="scriptPanel" class="modal-overlay">
+    <div class="modal-panel modal-large">
+        <div class="modal-header">
+            <h2>📜 台词脚本模式</h2>
+            <button id="btnCloseScript" class="btn-close">✕</button>
+        </div>
+        <div class="modal-body">
+
+            <div class="script-intro">
+                <div class="script-intro-icon">💡</div>
+                <div class="script-intro-text">
+                    <strong>台词脚本模式：</strong>
+                    输入台词后点击"播放"，系统会自动将文字转为语音并通过后端AI变声，同时驱动3D虚拟形象的口型动画。
+                </div>
+            </div>
+
+            <div class="script-toolbar">
+                <div class="script-voice-select">
+                    <label>系统语音：</label>
+                    <select id="scriptVoiceSelect"></select>
+                </div>
+                <div class="script-rate">
+                    <label>语速：</label>
+                    <input type="range" id="scriptRateSlider" min="0.5" max="2" step="0.1" value="1">
+                    <span id="scriptRateValue">1.0x</span>
+                </div>
+                <div class="script-toolbar-right">
+                    <button id="btnImportScript" class="btn btn-secondary">📂 导入</button>
+                    <button id="btnExportScript" class="btn btn-secondary">💾 导出</button>
+                    <button id="btnClearScript" class="btn btn-secondary">🗑 清空</button>
+                </div>
+            </div>
+
+            <div class="script-lines-container" id="scriptLinesContainer">
+            </div>
+
+            <div class="script-add-line">
+                <textarea id="newLineInput" class="script-line-input" placeholder="在此输入新台词，按回车添加..." rows="2"></textarea>
+                <div class="script-add-line-actions">
+                    <button id="btnAddLine" class="btn btn-secondary">➕ 添加行</button>
+                </div>
+            </div>
+
+        </div>
+        <div class="modal-footer">
+            <div class="script-status" id="scriptStatus">准备就绪</div>
+            <div class="script-actions">
+                <button id="btnScriptPrev" class="btn btn-secondary">⏮ 上一句</button>
+                <button id="btnScriptPlay" class="btn btn-primary btn-large">▶ 播放全部</button>
+                <button id="btnScriptPause" class="btn btn-secondary" disabled>⏸ 暂停</button>
+                <button id="btnScriptStop" class="btn btn-danger">⏹ 停止</button>
+                <button id="btnScriptNext" class="btn btn-secondary">⏭ 下一句</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="js/audio_capture.js"></script>
+<script src="js/video_capture.js"></script>
+<script src="js/ws_client.js"></script>
+<script src="js/avatar3d.js"></script>
+<script src="js/face_tracker.js"></script>
+<script src="js/script_player.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
